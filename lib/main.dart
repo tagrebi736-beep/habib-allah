@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'brand_widgets.dart';
-import 'calendar_page.dart';
 import 'daily.dart';
 import 'dua_library.dart';
 import 'notifications.dart';
@@ -14,7 +13,7 @@ import 'more.dart';
 
 const appVersion = '1.16.0';
 
-final themeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
+final themeMode = ValueNotifier<ThemeMode>(ThemeMode.dark);
 final appLocale = ValueNotifier<Locale>(const Locale('ar'));
 
 Future<void> main() async {
@@ -26,7 +25,11 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   final p = await SharedPreferences.getInstance();
-  themeMode.value = ThemeMode.values[p.getInt('theme') ?? 0];
+  final savedTheme = p.getInt('theme');
+  themeMode.value = ThemeMode.values[
+      savedTheme != null && savedTheme >= 0 && savedTheme < ThemeMode.values.length
+          ? savedTheme
+          : ThemeMode.dark.index];
   appLocale.value = Locale(p.getString('lang') ?? 'ar');
   quranSize.value = p.getDouble('qsize') ?? 28;
   final savedFont = p.getString('font');
@@ -89,6 +92,46 @@ class App extends StatelessWidget {
 ThemeData _appTheme(String? font, Brightness brightness) {
   const green = Color(0xFF126146);
   const gold = Color(0xFFD4B85A);
+  if (brightness == Brightness.dark) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: green,
+      secondary: gold,
+      brightness: Brightness.dark,
+      surface: const Color(0xFF073923),
+    );
+    return ThemeData(
+      brightness: Brightness.dark,
+      fontFamily: font,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: const Color(0xFF031F17),
+      useMaterial3: true,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF063B2B),
+        foregroundColor: Color(0xFFFFE9A6),
+        centerTitle: true,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Color(0xFF063B2B),
+          statusBarIconBrightness: Brightness.light,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF073923),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: gold.withOpacity(0.8), width: 1.4),
+        ),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Color(0xFF03291E),
+        indicatorColor: Color(0xFF087A4C),
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(color: Color(0xFFFFE9A6), fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
   final scheme = ColorScheme.fromSeed(
     seedColor: green,
     secondary: gold,
@@ -203,6 +246,7 @@ class HomePage extends StatelessWidget {
           title: 'حبيب الله',
           subtitle: 'رفيقك اليومي للعبادة · ${now.day}/${now.month}/${now.year}',
           icon: Icons.account_balance_outlined,
+          height: 290,
         ),
         const SizedBox(height: 12),
         const Padding(
@@ -210,10 +254,82 @@ class HomePage extends StatelessWidget {
           child: NextPrayerBanner(),
         ),
         const Padding(
-          padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 8),
           child: Text(
-            'اختصارات العبادة',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            'مواقيت اليوم',
+            style: TextStyle(
+              color: Color(0xFFFFE9A6),
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 92,
+          child: ValueListenableBuilder<PrayerSettings>(
+            valueListenable: prayerSettings,
+            builder: (context, settings, _) {
+              final now = iraqNow();
+              final today = DateTime.utc(now.year, now.month, now.day);
+              final entries = prayersFor(
+                  today, settings.gov, settings.offsetsFor(settings.gov));
+              return ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                scrollDirection: Axis.horizontal,
+                itemCount: entries.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final entry = entries[index];
+                  final highlighted = entry.key == nextPrayer(settings).entry.key;
+                  return Container(
+                    width: 105,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: highlighted
+                          ? const Color(0xFF0A693F)
+                          : const Color(0xFF073923),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: highlighted
+                            ? const Color(0xFFFFD968)
+                            : const Color(0xFF9D843F),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          prayerName('ar', entry.key),
+                          style: const TextStyle(
+                            color: Color(0xFFFFE9A6),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          fmtTime(entry.time, 'ar'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 8),
+          child: Text(
+            'العبادات',
+            style: TextStyle(
+              color: Color(0xFFFFE9A6),
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         Padding(
@@ -221,10 +337,10 @@ class HomePage extends StatelessWidget {
           child: GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
+            crossAxisCount: 3,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
-            childAspectRatio: 1.65,
+            childAspectRatio: 0.78,
             children: [
               _HomeShortcut(
                 icon: Icons.menu_book,
@@ -232,29 +348,14 @@ class HomePage extends StatelessWidget {
                 onTap: () => onNavigate(1),
               ),
               _HomeShortcut(
-                icon: Icons.access_time,
-                title: 'مواقيت الصلاة',
-                onTap: () => onNavigate(3),
-              ),
-              _HomeShortcut(
-                icon: Icons.volunteer_activism_outlined,
-                title: 'الأدعية والزيارات',
-                onTap: () => _open(context, const DuaLibraryPage()),
-              ),
-              _HomeShortcut(
-                icon: Icons.calendar_month_outlined,
-                title: 'تقويم المناسبات',
-                onTap: () => _open(context, const HijriCalendarPage()),
-              ),
-              _HomeShortcut(
                 icon: Icons.tune,
                 title: 'المسبحة الإلكترونية',
                 onTap: () => _open(context, const TasbeehPage()),
               ),
               _HomeShortcut(
-                icon: Icons.explore_outlined,
-                title: 'اتجاه القبلة',
-                onTap: () => _open(context, const QiblaPage()),
+                icon: Icons.volunteer_activism_outlined,
+                title: 'الأدعية والزيارات',
+                onTap: () => _open(context, const DuaLibraryPage()),
               ),
             ],
           ),
@@ -284,20 +385,30 @@ class _HomeShortcut extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
+      color: const Color(0xFF073923),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xFFD4B85A), width: 1.2),
+      ),
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: colors.primary, size: 26),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+              Icon(icon, color: colors.secondary, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFFFFE9A6),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
                 ),
               ),
+              const SizedBox(height: 8),
               Icon(Icons.chevron_left, color: colors.secondary),
             ],
           ),

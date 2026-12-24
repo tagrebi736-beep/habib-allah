@@ -846,15 +846,26 @@ class _PrayerPageState extends State<PrayerPage> {
             title: 'مواقيت الصلاة',
             subtitle: 'أوقات الصلاة حسب موقعك وإعداداتك',
             icon: Icons.access_time_rounded,
+            height: 290,
           ),
           const SizedBox(height: 12),
           Card(
+            color: const Color(0xFF073923),
             child: ListTile(
-              leading: const Icon(Icons.location_on),
-              title: Text(governorates[s.gov].name,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text(date),
-              trailing: const Icon(Icons.chevron_left),
+              leading: const Icon(Icons.location_on,
+                  color: Color(0xFFFFE9A6), size: 28),
+              title: Text(
+                governorates[s.gov].name,
+                style: const TextStyle(
+                  color: Color(0xFFFFE9A6),
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              subtitle: Text(date,
+                  style: const TextStyle(color: Color(0xFFD7CBA8))),
+              trailing: const Icon(Icons.expand_more,
+                  color: Color(0xFFFFE9A6)),
               onTap: () => pickGovernorate(context),
             ),
           ),
@@ -863,23 +874,67 @@ class _PrayerPageState extends State<PrayerPage> {
           const SizedBox(height: 8),
           for (final e in entries)
             Container(
-              margin: const EdgeInsets.symmetric(vertical: 3),
+              margin: const EdgeInsets.symmetric(vertical: 5),
               decoration: BoxDecoration(
-                color: e.time == next.entry.time && e.key == next.entry.key
-                    ? cs.primaryContainer
-                    : cs.surfaceContainerHighest.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  colors: e.key == next.entry.key
+                      ? const [Color(0xFF146B38), Color(0xFF073923)]
+                      : const [Color(0xFF0A442D), Color(0xFF052C1D)],
+                ),
+                border: Border.all(
+                  color: e.key == next.entry.key
+                      ? const Color(0xFFFFD968)
+                      : const Color(0xFF92A548),
+                  width: e.key == next.entry.key ? 1.8 : 1,
+                ),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x55000000),
+                    blurRadius: 7,
+                    offset: Offset(0, 3),
+                  ),
+                ],
               ),
-              child: ListTile(
-                title: Text(prayerName(lang, e.key),
-                    style: TextStyle(
-                        fontSize: 18,
-                        color: e.key == 'sunrise'
-                            ? cs.onSurface.withOpacity(0.6)
-                            : null)),
-                trailing: Text(fmtTime(e.time, lang),
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold)),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        fmtTime(e.time, lang),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFFFFE9A6),
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      width: 1.5,
+                      height: 44,
+                      color: const Color(0xFFD4B85A),
+                    ),
+                    Expanded(
+                      child: Text(
+                        prayerName(lang, e.key),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _prayerIcon(e.key),
+                      color: const Color(0xFFFFD968),
+                      size: 32,
+                    ),
+                  ],
+                ),
               ),
             ),
           const SizedBox(height: 12),
@@ -921,3 +976,12 @@ class _PrayerPageState extends State<PrayerPage> {
     );
   }
 }
+
+IconData _prayerIcon(String key) => switch (key) {
+      'fajr' => Icons.wb_twilight,
+      'sunrise' => Icons.wb_sunny_outlined,
+      'dhuhr' => Icons.wb_sunny,
+      'asr' => Icons.cloud_outlined,
+      'maghrib' => Icons.wb_twilight,
+      _ => Icons.nights_stay_outlined,
+    };

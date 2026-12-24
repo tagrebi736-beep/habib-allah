@@ -28,6 +28,7 @@ class MorePage extends StatelessWidget {
             title: 'أكثر',
             subtitle: 'أدوات وعبادات تساعدك في يومك',
             icon: Icons.grid_view_rounded,
+            height: 350,
           ),
           const SizedBox(height: 12),
           GridView.extent(
@@ -85,13 +86,12 @@ class _MoreTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
-      color: const Color(0xFF0B4A3A),
+      color: const Color(0xFF052C1D),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: Color(0xFFD4B85A), width: 1.5),
+        borderRadius: BorderRadius.circular(30),
+        side: const BorderSide(color: Color(0xFFD4B85A), width: 1.8),
       ),
       child: InkWell(
         onTap: onTap,
@@ -100,11 +100,27 @@ class _MoreTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircleAvatar(
-                radius: 34,
-                backgroundColor: const Color(0xFF1B6B5A),
-                foregroundColor: colors.onPrimary,
-                child: Icon(icon, size: 38),
+              Container(
+                width: 92,
+                height: 92,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const RadialGradient(
+                    colors: [Color(0xFF176B43), Color(0xFF052C1D)],
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFFD4B85A).withOpacity(0.7),
+                    width: 1.3,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 12,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, size: 54, color: const Color(0xFFFFD968)),
               ),
               const SizedBox(height: 12),
               Text(
@@ -113,7 +129,7 @@ class _MoreTile extends StatelessWidget {
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.bold,
-                  fontSize: 16,
+                  fontSize: 18,
                 ),
               ),
               const SizedBox(height: 6),
@@ -124,7 +140,7 @@ class _MoreTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: Colors.white.withOpacity(0.78),
-                  fontSize: 12,
+                  fontSize: 13,
                 ),
               ),
               const Spacer(),
@@ -132,9 +148,10 @@ class _MoreTile extends StatelessWidget {
                 alignment: AlignmentDirectional.centerEnd,
                 child: CircleAvatar(
                   radius: 14,
-                  backgroundColor: Color(0xFFD4B85A),
+                  backgroundColor: Color(0xFF052C1D),
+                  foregroundColor: Color(0xFFFFD968),
                   child: Icon(Icons.chevron_left,
-                      size: 20, color: Color(0xFF0B4A3A)),
+                      size: 20, color: Color(0xFFFFD968)),
                 ),
               ),
             ],
