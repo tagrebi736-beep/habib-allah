@@ -4,8 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'live_status.dart';
-import 'responsive_reference_image.dart';
+import 'brand_widgets.dart';
 
 // خط المصحف (ينزل أثناء البناء، وإذا ما نزل يستخدم خط الجهاز)
 const kQuranFont = 'AmiriQuran';
@@ -191,7 +190,26 @@ class QuranPage extends StatefulWidget {
 class _QuranPageState extends State<QuranPage> {
   final ctrl = TextEditingController();
   String q = '';
+  int? _lastSurahNumber;
+  int _lastAyahNumber = 1;
   late Future<List<Surah>> future = QuranData.load();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLastRead();
+  }
+
+  Future<void> _loadLastRead() async {
+    final preferences = await SharedPreferences.getInstance();
+    final surah = preferences.getInt('last_read_surah');
+    final ayah = preferences.getInt('last_read_ayah');
+    if (!mounted) return;
+    setState(() {
+      _lastSurahNumber = surah;
+      _lastAyahNumber = ayah ?? 1;
+    });
+  }
 
   @override
   void dispose() {
@@ -199,8 +217,16 @@ class _QuranPageState extends State<QuranPage> {
     super.dispose();
   }
 
-  void _open(List<Surah> all, Surah s, {int? target}) {
+  Future<void> _open(List<Surah> all, Surah s, {int? target}) async {
     FocusScope.of(context).unfocus();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt('last_read_surah', s.number);
+    await preferences.setInt('last_read_ayah', target ?? 1);
+    if (!mounted) return;
+    setState(() {
+      _lastSurahNumber = s.number;
+      _lastAyahNumber = target ?? 1;
+    });
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => SurahPage(
             surah: s, target: target, basmala: all.first.ayahs.first.text)));
@@ -238,13 +264,34 @@ class _QuranPageState extends State<QuranPage> {
           return const Center(child: CircularProgressIndicator());
         }
         final all = snap.data!;
+        final lastRead = _lastSurahNumber != null &&
+                _lastSurahNumber! > 0 &&
+                _lastSurahNumber! <= all.length
+            ? all[_lastSurahNumber! - 1]
+            : null;
         return Column(children: [
-          Stack(
-            children: [
-              const ResponsiveReferenceImage('assets/quran_page_reference.png'),
-              const LiveStatusBar(),
-            ],
+          const BrandedHeader(
+            title: 'القرآن الكريم',
+            subtitle: 'تلاوة وقراءة وتدبر',
+            icon: Icons.menu_book_rounded,
           ),
+          if (lastRead != null)
+            Card(
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: ListTile(
+                leading: const Icon(Icons.history),
+                title: const Text('متابعة آخر قراءة'),
+                subtitle: Text(
+                  'سورة ${lastRead.name} · الآية $_lastAyahNumber',
+                ),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => _open(
+                  all,
+                  lastRead,
+                  target: _lastAyahNumber,
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
@@ -283,40 +330,47 @@ class _QuranPageState extends State<QuranPage> {
                 color: Theme.of(context).colorScheme.primary)),
       );
 
-  Widget _surahTile(List<Surah> all, Surah s) => ListTile(
+  Widget _surahTile(List<Surah> all, Surah s) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: const Icon(Icons.chevron_left, color: Color(0xFFD4B85A)),
-        title: Text('سورة ${s.name}',
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-                fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-        subtitle: Text(
-            '${s.type == 'Meccan' ? 'مكية' : 'مدنية'} · ${s.ayahs.length} آية',
-            textAlign: TextAlign.right,
-            style: const TextStyle(color: Color(0xFFE5E7EB))),
-        trailing: CircleAvatar(
-          radius: 24,
-          backgroundColor: const Color(0xFF0B4A3A),
-          child: Text('${arDigits(s.number)}',
-              style: const TextStyle(
-                  color: Color(0xFFD4B85A),
-                  fontWeight: FontWeight.bold,
-                  fontFamily: kQuranFont)),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        leading: CircleAvatar(
+          backgroundColor: colors.primaryContainer,
+          foregroundColor: colors.primary,
+          child: Text(
+            '${arDigits(s.number)}',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
-        tileColor: const Color(0xFF123F35),
+        title: Text(
+          'سورة ${s.name}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          '${s.type == 'Meccan' ? 'مكية' : 'مدنية'} · ${s.ayahs.length} آية',
+        ),
+        trailing: Icon(Icons.chevron_left, color: colors.secondary),
         onTap: () => _open(all, s),
-      );
+      ),
+    );
+  }
 
-  Widget _ayahTile(List<Surah> all, Surah s, Ayah a) => ListTile(
-        title: Text('سورة ${s.name} · آية ${a.n}',
-            style: const TextStyle(fontSize: 14)),
-        subtitle: Text(a.text,
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontFamily: quranFont, fontSize: 20, height: 1.9)),
-        onTap: () => _open(all, s, target: a.n),
+  Widget _ayahTile(List<Surah> all, Surah s, Ayah a) => Card(
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: ListTile(
+          title: Text('سورة ${s.name} · آية ${a.n}',
+              style: const TextStyle(fontSize: 14)),
+          subtitle: Text(a.text,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontFamily: quranFont, fontSize: 20, height: 1.9)),
+          onTap: () => _open(all, s, target: a.n),
+        ),
       );
 
   Widget _results(List<Surah> all) {
@@ -507,50 +561,29 @@ class _SurahPageState extends State<SurahPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        appBar: AppBar(
+          title: Text('سورة ${widget.surah.name}'),
+          actions: [
+            IconButton(
+              tooltip: 'تصغير الخط',
+              onPressed: () => _setSize(quranSize.value - 2),
+              icon: const Icon(Icons.text_decrease),
+            ),
+            IconButton(
+              tooltip: 'تكبير الخط',
+              onPressed: () => _setSize(quranSize.value + 2),
+              icon: const Icon(Icons.text_increase),
+            ),
+          ],
+        ),
         bottomNavigationBar: PlayerBar(surahNumber: s.number),
         body: ValueListenableBuilder<double>(
           valueListenable: quranSize,
           builder: (context, size, _) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 32),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Stack(
-                  children: [
-                    const ResponsiveReferenceImage(
-                        'assets/quran_reader_reference.png'),
-                    const LiveStatusBar(),
-                    Positioned(
-                      right: 12,
-                      top: 16,
-                      child: SafeArea(
-                        child: IconButton(
-                          tooltip: 'رجوع',
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          icon: const Icon(Icons.arrow_back,
-                              color: Colors.white),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      tooltip: 'تصغير الخط',
-                      onPressed: () => _setSize(quranSize.value - 2),
-                      icon: const Icon(Icons.text_decrease),
-                    ),
-                    const SizedBox(width: 12),
-                    IconButton(
-                      tooltip: 'تكبير الخط',
-                      onPressed: () => _setSize(quranSize.value + 2),
-                      icon: const Icon(Icons.text_increase),
-                    ),
-                  ],
-                ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text('اضغط على أي آية لعرض تفسيرها',

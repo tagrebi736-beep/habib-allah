@@ -1,14 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'brand_widgets.dart';
+import 'calendar_page.dart';
 import 'daily.dart';
+import 'dua_library.dart';
 import 'notifications.dart';
 import 'prayer.dart';
 import 'quran_page.dart';
 import 'more.dart';
-import 'live_status.dart';
-import 'responsive_reference_image.dart';
 
 const appVersion = '1.16.0';
 
@@ -17,6 +19,12 @@ final appLocale = ValueNotifier<Locale>(const Locale('ar'));
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Color(0xFF063B2B),
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: Color(0xFF063B2B),
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
   final p = await SharedPreferences.getInstance();
   themeMode.value = ThemeMode.values[p.getInt('theme') ?? 0];
   appLocale.value = Locale(p.getString('lang') ?? 'ar');
@@ -70,19 +78,52 @@ class App extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
         ],
         themeMode: mode,
-        theme: ThemeData(
-            fontFamily: font,
-            colorSchemeSeed: const Color(0xFF1B6B5A),
-            useMaterial3: true),
-        darkTheme: ThemeData(
-            fontFamily: font,
-            colorSchemeSeed: const Color(0xFF1B6B5A),
-            brightness: Brightness.dark,
-            useMaterial3: true),
+        theme: _appTheme(font, Brightness.light),
+        darkTheme: _appTheme(font, Brightness.dark),
         home: const Shell(),
       ),
     ));
   }
+}
+
+ThemeData _appTheme(String? font, Brightness brightness) {
+  const green = Color(0xFF126146);
+  const gold = Color(0xFFD4B85A);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: green,
+    secondary: gold,
+    brightness: brightness,
+  );
+  return ThemeData(
+    fontFamily: font,
+    colorScheme: scheme,
+    useMaterial3: true,
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      foregroundColor: scheme.onSurface,
+      centerTitle: true,
+      surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: const SystemUiOverlayStyle(
+        statusBarColor: Color(0xFF063B2B),
+        statusBarIconBrightness: Brightness.light,
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: gold.withOpacity(0.55)),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: scheme.surface,
+      indicatorColor: const Color(0xFFD5ECE4),
+      labelTextStyle: WidgetStatePropertyAll(
+        TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w600),
+      ),
+    ),
+  );
 }
 
 class ValueListenableBuilder2<A, B> extends StatelessWidget {
@@ -114,10 +155,10 @@ class _ShellState extends State<Shell> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         body: SafeArea(
-          child: IndexedStack(index: index, children: const [
+          child: IndexedStack(index: index, children: [
             MorePage(),
             QuranPage(),
-            HomePage(),
+            HomePage(onNavigate: (i) => setState(() => index = i)),
             PrayerPage(),
             ProfilePage(),
           ]),
@@ -145,32 +186,123 @@ class _ShellState extends State<Shell> {
 }
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  final ValueChanged<int> onNavigate;
+
+  const HomePage({super.key, required this.onNavigate});
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
+    final now = iraqNow();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
       children: [
-        const _HomeHeader(),
+        BrandedHeader(
+          title: 'حبيب الله',
+          subtitle: 'رفيقك اليومي للعبادة · ${now.day}/${now.month}/${now.year}',
+          icon: Icons.account_balance_outlined,
+        ),
         const SizedBox(height: 12),
-        const NextPrayerBanner(),
-        const SizedBox(height: 12),
-        const DailyAyahCard(),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          child: NextPrayerBanner(),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 20, 16, 8),
+          child: Text(
+            'اختصارات العبادة',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.65,
+            children: [
+              _HomeShortcut(
+                icon: Icons.menu_book,
+                title: 'القرآن الكريم',
+                onTap: () => onNavigate(1),
+              ),
+              _HomeShortcut(
+                icon: Icons.access_time,
+                title: 'مواقيت الصلاة',
+                onTap: () => onNavigate(3),
+              ),
+              _HomeShortcut(
+                icon: Icons.volunteer_activism_outlined,
+                title: 'الأدعية والزيارات',
+                onTap: () => _open(context, const DuaLibraryPage()),
+              ),
+              _HomeShortcut(
+                icon: Icons.calendar_month_outlined,
+                title: 'تقويم المناسبات',
+                onTap: () => _open(context, const HijriCalendarPage()),
+              ),
+              _HomeShortcut(
+                icon: Icons.tune,
+                title: 'المسبحة الإلكترونية',
+                onTap: () => _open(context, const TasbeehPage()),
+              ),
+              _HomeShortcut(
+                icon: Icons.explore_outlined,
+                title: 'اتجاه القبلة',
+                onTap: () => _open(context, const QiblaPage()),
+              ),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(12, 12, 12, 16),
+          child: DailyAyahCard(),
+        ),
       ],
     );
   }
 }
 
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader();
+class _HomeShortcut extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  const _HomeShortcut({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        const ResponsiveReferenceImage('assets/home_page_reference.png'),
-        const LiveStatusBar(),
-      ],
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(icon, color: colors.primary, size: 26),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Icon(Icons.chevron_left, color: colors.secondary),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -318,6 +450,11 @@ class ProfilePage extends StatelessWidget {
       builder: (context, mode, loc) => ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          BrandedHeader(
+            title: 'حسابي',
+            subtitle: 'إعدادات التطبيق والتفضيلات',
+            icon: Icons.person_outline,
+          ),
           const Center(
               child: CircleAvatar(radius: 44, child: Icon(Icons.person, size: 44))),
           const SizedBox(height: 8),

@@ -58,8 +58,14 @@ jobs:
         run: |
           mkdir -p assets/notif
           touch assets/notif/.gitkeep
-          test -f assets/quran.json || echo '[]' > assets/quran.json
-          test -f assets/tafsir.json || echo '[]' > assets/tafsir.json
+          curl -fsSL --retry 3 https://api.alquran.cloud/v1/quran/quran-uthmani -o assets/quran.json
+          python3 - <<'PY'
+          import json
+          with open("assets/quran.json", encoding="utf-8") as f:
+              data = json.load(f)["data"]["surahs"]
+          assert len(data) == 114 and sum(len(s["ayahs"]) for s in data) == 6236
+          PY
+          curl -fsSL --retry 3 https://api.alquran.cloud/v1/quran/ar.muyassar -o assets/tafsir.json
           test -f assets/reciters.json || echo '[]' > assets/reciters.json
           test -f assets/fonts.json || echo '[]' > assets/fonts.json
           flutter clean

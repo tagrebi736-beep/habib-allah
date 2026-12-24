@@ -80,29 +80,64 @@ class _DailyAyahCardState extends State<DailyAyahCard> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Card(
+      color: const Color(0xFF0B4A3A),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xFFD4B85A), width: 1.2),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: FutureBuilder<DailyAyah?>(
           future: _f,
           builder: (c, snap) {
             final a = snap.data;
-            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('آية اليوم',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              if (a == null)
-                Text(snap.connectionState == ConnectionState.done
-                    ? 'تعذّر تحميل الآية'
-                    : '...')
-              else ...[
-                Text(a.text,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: Color(0xFFE7CE79)),
+                    SizedBox(width: 8),
+                    Text(
+                      'آية اليوم',
+                      style: TextStyle(
+                        color: Color(0xFFE7CE79),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (a == null)
+                  Text(
+                    snap.connectionState == ConnectionState.done
+                        ? 'تعذّر تحميل الآية'
+                        : '...',
+                    style: const TextStyle(color: Colors.white),
+                  )
+                else ...[
+                  Text(
+                    a.text,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 22, height: 1.8)),
-                const SizedBox(height: 8),
-                Center(child: Text('${a.surah} · الآية ${a.number}')),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      height: 1.8,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      '${a.surah} · الآية ${a.number}',
+                      style: TextStyle(color: colors.secondary),
+                    ),
+                  ),
+                ],
               ],
-            ]);
+            );
           },
         ),
       ),

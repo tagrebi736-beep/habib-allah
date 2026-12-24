@@ -6,8 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'live_status.dart';
-import 'responsive_reference_image.dart';
+import 'brand_widgets.dart';
 import 'calendar_page.dart';
 
 // ====================== المحافظات ======================
@@ -421,18 +420,43 @@ class _NextPrayerBannerState extends State<NextPrayerBanner> {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-              color: cs.primaryContainer,
-              borderRadius: BorderRadius.circular(16)),
-          child: Column(children: [
-            Text(text,
-                textAlign: TextAlign.center,
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text(
-                '${fmtTime(n.entry.time, lang)} · ${governorates[s.gov].name}',
-                style: const TextStyle(fontSize: 13)),
-          ]),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF126146), Color(0xFF063B2B)],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFD4B85A), width: 1.2),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.notifications_active_outlined,
+                  color: Color(0xFFE7CE79), size: 30),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      text,
+                      textAlign: TextAlign.start,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${fmtTime(n.entry.time, lang)} · ${governorates[s.gov].name}',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.82),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -818,11 +842,10 @@ class _PrayerPageState extends State<PrayerPage> {
         final date =
             '${today.day}/${today.month}/${today.year}  هـ  ${hijri.day} ${hijriMonths[hijri.month - 1]}';
         return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
-          Stack(
-            children: [
-              const ResponsiveReferenceImage('assets/prayer_page_reference.png'),
-              const LiveStatusBar(),
-            ],
+          const BrandedHeader(
+            title: 'مواقيت الصلاة',
+            subtitle: 'أوقات الصلاة حسب موقعك وإعداداتك',
+            icon: Icons.access_time_rounded,
           ),
           const SizedBox(height: 12),
           Card(

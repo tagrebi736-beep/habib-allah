@@ -7,10 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'brand_widgets.dart';
 import 'dua_library.dart';
 import 'calendar_page.dart';
-import 'live_status.dart';
-import 'responsive_reference_image.dart';
 
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
@@ -25,11 +24,10 @@ class MorePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
         children: [
-          Stack(
-            children: [
-              const ResponsiveReferenceImage('assets/more_page_reference.png'),
-              const LiveStatusBar(),
-            ],
+          const BrandedHeader(
+            title: 'أكثر',
+            subtitle: 'أدوات وعبادات تساعدك في يومك',
+            icon: Icons.grid_view_rounded,
           ),
           const SizedBox(height: 12),
           GridView.extent(

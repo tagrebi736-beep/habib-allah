@@ -1,14 +1,12 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import 'prayer.dart';
 
-// نص الجملة تحت كل صلاة (نفس عبارات التصاميم)
+// عبارات تذكير تظهر مع إشعارات الصلاة.
 const _tagline = {
   'fajr': 'افتح يومك بنور الصلاة، واجعل أول لقاء لك مع الله.',
   'dhuhr': 'أقم الصلاة.. فهي عماد دينك وسبب لطمأنينتك.',
@@ -20,18 +18,17 @@ const _tagline = {
 /// مفتاح التنقل العام (يُربط بـ MaterialApp) لفتح شاشة الصلاة من الإشعار
 final navKey = GlobalKey<NavigatorState>();
 
-/// نمط الإشعار: 0 = إشعار صغير، 1 = تنبيه (يطلع فوق الشاشة بالصورة)، 2 = شاشة كاملة
+/// نمط الإشعار: 0 = إشعار صغير، 1 = تنبيه، 2 = شاشة كاملة
 final notifMode = ValueNotifier<int>(1);
 
 const notifModeNames = ['إشعار صغير', 'تنبيه', 'شاشة كاملة'];
 const notifModeHints = [
   'إشعار هادئ بنص فقط',
-  'يطلع فوق الشاشة مع الصورة الكاملة',
+  'تنبيه بارز باسم الصلاة ووقتها',
   'يفتح شاشة الصلاة كاملة ويشغّل الأذان',
 ];
 
 final _plugin = FlutterLocalNotificationsPlugin();
-final Map<String, Uint8List> _imgs = {};
 Timer? _debounce;
 Timer? _tick;
 String _lastDay = '';
@@ -80,16 +77,6 @@ void chooseNotifMode(BuildContext context) {
   );
 }
 
-Future<Uint8List?> _img(String key) async {
-  if (_imgs.containsKey(key)) return _imgs[key];
-  try {
-    final d = await rootBundle.load('assets/notif/$key.jpg');
-    return _imgs[key] = d.buffer.asUint8List();
-  } catch (_) {
-    return null;
-  }
-}
-
 void _openFull(String key) {
   navKey.currentState?.push(MaterialPageRoute(
       builder: (_) => FullPrayerScreen(key), fullscreenDialog: true));
@@ -121,8 +108,7 @@ Future<void> initNotifications() async {
   } catch (_) {}
 }
 
-AndroidNotificationDetails _details(
-    int mode, String title, String body, Uint8List? img) {
+AndroidNotificationDetails _details(int mode) {
   if (mode == 0) {
     return const AndroidNotificationDetails(
       'prayer_small',
@@ -141,10 +127,6 @@ AndroidNotificationDetails _details(
     priority: Priority.high,
     category: AndroidNotificationCategory.alarm,
     fullScreenIntent: full,
-    styleInformation: img == null
-        ? null
-        : BigPictureStyleInformation(ByteArrayAndroidBitmap(img),
-            contentTitle: title, summaryText: body, hideExpandedLargeIcon: true),
   );
 }
 
@@ -185,9 +167,7 @@ Future<void> rescheduleNotifications() async {
         final name = prayerName('ar', e.key);
         final title = 'صلاة $name في الساعة ${fmtTime(e.time, 'ar')}';
         final body = _tagline[e.key] ?? '';
-        final img = mode == 0 ? null : await _img(e.key);
-        final details =
-            NotificationDetails(android: _details(mode, title, body, img));
+        final details = NotificationDetails(android: _details(mode));
         await _schedule(
             id++, title, body, when, details, mode == 0 ? null : e.key);
       }
@@ -275,41 +255,76 @@ class _FullPrayerScreenState extends State<FullPrayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tagline = _tagline[widget.prayerKey];
     return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(fit: StackFit.expand, children: [
-        Image.asset('assets/notif/full_${widget.prayerKey}.jpg',
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Center(
-                child: Text('حان وقت الصلاة',
-                    style: TextStyle(color: Colors.white, fontSize: 28)))),
-        SafeArea(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: IconButton(
-              icon: const Icon(Icons.close, color: Colors.white, size: 30),
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
+      backgroundColor: const Color(0xFF063B2B),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF126146), Color(0xFF03291E)],
           ),
         ),
-        if (_playing)
-          SafeArea(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.stop),
-                  label: const Text('إيقاف الأذان'),
-                  onPressed: () {
-                    stopAdhan();
-                    setState(() => _playing = false);
-                  },
+        child: SafeArea(
+          child: Column(
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: IconButton(
+                  tooltip: 'إغلاق',
+                  icon: const Icon(Icons.close, color: Colors.white, size: 28),
+                  onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ),
-            ),
+              const Spacer(),
+              const Icon(
+                Icons.account_balance_outlined,
+                color: Color(0xFFE7CE79),
+                size: 88,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'حان وقت صلاة ${prayerName('ar', widget.prayerKey)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (tagline != null) ...[
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Text(
+                    tagline,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFFE7CE79),
+                      fontSize: 17,
+                      height: 1.6,
+                    ),
+                  ),
+                ),
+              ],
+              const Spacer(),
+              if (_playing)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.stop),
+                    label: const Text('إيقاف الأذان'),
+                    onPressed: () {
+                      stopAdhan();
+                      setState(() => _playing = false);
+                    },
+                  ),
+                ),
+            ],
           ),
-      ]),
+        ),
+      ),
     );
   }
 }

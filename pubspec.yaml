@@ -18,7 +18,6 @@ dependencies:
   timezone: ^0.9.4
   geolocator: ^13.0.2
   flutter_compass: ^0.8.1
-  battery_plus: ^6.0.3
 
 dev_dependencies:
   flutter_launcher_icons: ^0.13.1
@@ -43,8 +42,3 @@ flutter:
     - assets/notif/
     - assets/logo.png
     - assets/logo_simple.png
-    - assets/home_page_reference.png
-    - assets/prayer_page_reference.png
-    - assets/more_page_reference.png
-    - assets/quran_page_reference.png
-    - assets/quran_reader_reference.png
