@@ -1,0 +1,50 @@
+name: islamic_app
+description: Islamic app
+publish_to: 'none'
+version: 1.16.0+6
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.2.3
+  http: ^1.2.2
+  just_audio: ^0.9.40
+  flutter_local_notifications: ^17.2.4
+  timezone: ^0.9.4
+  geolocator: ^13.0.2
+  flutter_compass: ^0.8.1
+  battery_plus: ^6.0.3
+
+dev_dependencies:
+  flutter_launcher_icons: ^0.13.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon.png
+  adaptive_icon_background: "#023f01"
+  adaptive_icon_foreground: assets/icon_fg.png
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/quran.json
+    - assets/tafsir.json
+    - assets/reciters.json
+    - assets/fonts.json
+    - assets/dua_sources/mafatih_ar.json
+    - assets/dua_sources/sahifa_ar.json
+    - assets/adhan/
+    - assets/notif/
+    - assets/logo.png
+    - assets/logo_simple.png
+    - assets/home_page_reference.png
+    - assets/prayer_page_reference.png
+    - assets/more_page_reference.png
+    - assets/quran_page_reference.png
+    - assets/quran_reader_reference.png

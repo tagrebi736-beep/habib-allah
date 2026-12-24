@@ -1,0 +1,183 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Quran text, tafsir and font
+        run: |
+          mkdir -p assets/fonts assets/adhan assets/notif
+          touch assets/adhan/.keep
+          curl -fsSL --retry 3 https://api.alquran.cloud/v1/quran/quran-uthmani -o assets/quran.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('assets/quran.json', encoding='utf-8'))
+          s = d['data']['surahs']
+          n = sum(len(x['ayahs']) for x in s)
+          assert len(s) == 114 and n == 6236, (len(s), n)
+          print('OK', len(s), n)
+          PY
+          cat > /tmp/rec.py <<'REC'
+          import json, re, urllib.request
+          WANT = [
+            ("عبد الباسط عبد الصمد", "🇪🇬", ["عبدالباسط", "عبدالصمد"]),
+            ("محمد صديق المنشاوي", "🇪🇬", ["صديق", "منشاوي"]),
+            ("محمود خليل الحصري", "🇪🇬", ["خليل", "حصري"]),
+            ("مشاري راشد العفاسي", "🇰🇼", ["مشاري", "عفاسي"]),
+            ("عبد الرحمن السديس", "🇸🇦", ["سديس"]),
+            ("ماهر المعيقلي", "🇸🇦", ["ماهر", "معيقلي"]),
+            ("سعد الغامدي", "🇸🇦", ["سعد", "غامدي"]),
+            ("سعود الشريم", "🇸🇦", ["شريم"]),
+            ("ياسر الدوسري", "🇸🇦", ["ياسر", "دوسري"]),
+            ("أحمد العجمي", "🇸🇦", ["احمد", "عجمي"]),
+            ("أحمد نعينع", "🇪🇬", ["نعين"]),
+            ("إدريس أبكر", "🇾🇪", ["ادريس", "ابكر"]),
+            ("محمد الجنابي", "🇮🇶", ["جنابي"]),
+            ("رعد الكردي", "🇮🇶", ["رعد", "كردي"]),
+            ("أحمد النفيس", "🇮🇶", ["نفيس"]),
+            ("مصطفى إسماعيل", "🇮🇶", ["مصطفي", "اسماعيل"]),
+          ]
+          def norm(s):
+              s = re.sub(r'[\u064B-\u065F\u0670\u0640]', '', s or '')
+              for a in 'أإآٱ':
+                  s = s.replace(a, 'ا')
+              s = s.replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي').replace('ء', '')
+              return re.sub(r'\s+', '', s)
+          def pick(r):
+              ms = [m for m in r.get('moshaf', []) if len([x for x in str(m.get('surah_list', '')).split(',') if x.strip()]) >= 114]
+              if not ms:
+                  return None
+              for m in ms:
+                  if 'حفص' in norm(m.get('name', '')):
+                      return m
+              return ms[0]
+          req = urllib.request.Request('https://mp3quran.net/api/v3/reciters?language=ar', headers={'User-Agent': 'Mozilla/5.0'})
+          recs = json.load(urllib.request.urlopen(req, timeout=60))['reciters']
+          out = []
+          for name, flag, keys in WANT:
+              found = None
+              for r in recs:
+                  n = norm(r['name'])
+                  if all(k in n for k in keys):
+                      m = pick(r)
+                      if m:
+                          found = (r, m)
+                          break
+              if not found:
+                  for r in recs:
+                      if keys[-1] in norm(r['name']):
+                          m = pick(r)
+                          if m:
+                              found = (r, m)
+                              break
+              if not found:
+                  print('MISSING:', name)
+                  for r in recs:
+                      if keys[0] in norm(r['name']):
+                          print('   similar:', r['name'])
+                  continue
+              r, m = found
+              srv = m['server'].replace('http://', 'https://')
+              if not srv.endswith('/'):
+                  srv += '/'
+              try:
+                  t = urllib.request.Request(srv + '001.mp3', headers={'Range': 'bytes=0-1', 'User-Agent': 'Mozilla/5.0'})
+                  urllib.request.urlopen(t, timeout=20).close()
+                  ok = 'url ok'
+              except Exception as e:
+                  ok = 'URL CHECK FAILED: %s' % e
+              print('FOUND:', name, '->', r['name'], '|', m.get('name'), '|', srv, '|', ok)
+              out.append({'name': name, 'flag': flag, 'server': srv})
+          json.dump(out, open('assets/reciters.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          print('TOTAL', len(out), 'of', len(WANT))
+          REC
+          python3 /tmp/rec.py || echo '[]' > assets/reciters.json
+          [ -s assets/reciters.json ] || echo '[]' > assets/reciters.json
+          curl -fsSL --retry 3 https://api.alquran.cloud/v1/quran/ar.muyassar -o assets/tafsir.json || echo '{"data":{"surahs":[]}}' > assets/tafsir.json
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/google/fonts.git /tmp/gf && git -C /tmp/gf sparse-checkout set ofl/notokufiarabic ofl/alexandria ofl/amiri ofl/amiriquran ofl/notonaskharabic ofl/cairo ofl/tajawal ofl/almarai ofl/scheherazadenew || echo "font clone failed"
+          cat > /tmp/fonts.py <<'FNT'
+          import glob, json, os, shutil
+          FONTS = [
+            ('notokufiarabic', 'NotoKufiArabic', 'كوفي'),
+            ('alexandria', 'Alexandria', 'الإسكندرية'),
+            ('amiri', 'Amiri', 'أميري'),
+            ('amiriquran', 'AmiriQuran', 'أميري قرآن'),
+            ('notonaskharabic', 'NotoNaskhArabic', 'نسخ'),
+            ('cairo', 'Cairo', 'القاهرة'),
+            ('tajawal', 'Tajawal', 'تجوال'),
+            ('almarai', 'Almarai', 'المراعي'),
+            ('scheherazadenew', 'ScheherazadeNew', 'شهرزاد'),
+          ]
+          out = []
+          for d, fam, label in FONTS:
+              files = [f for f in glob.glob('/tmp/gf/ofl/%s/*.ttf' % d) if 'italic' not in f.lower()]
+              if not files:
+                  print('FONT MISSING:', d)
+                  continue
+              files.sort(key=lambda f: (0 if 'regular' in f.lower() else (1 if '[' in f else 2), len(f)))
+              shutil.copy(files[0], 'assets/fonts/%s.ttf' % fam)
+              out.append({'family': fam, 'label': label})
+              print('FONT OK:', fam, os.path.basename(files[0]))
+          json.dump(out, open('assets/fonts.json', 'w', encoding='utf-8'), ensure_ascii=False)
+          if out:
+              with open('pubspec.yaml', 'a') as f:
+                  f.write('\n  fonts:\n')
+                  for o in out:
+                      f.write('    - family: %s\n      fonts:\n        - asset: assets/fonts/%s.ttf\n' % (o['family'], o['family']))
+          print('FONTS TOTAL', len(out))
+          FNT
+          python3 /tmp/fonts.py || echo '[]' > assets/fonts.json
+          [ -s assets/fonts.json ] || echo '[]' > assets/fonts.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Generate android folder
+        run: flutter create --platforms=android --project-name islamic_app --org com.example .
+      - name: Set app name and permissions
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="حبيب الله"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+      - name: Notification setup (manifest + desugaring)
+        run: |
+          python3 - <<'PY'
+          import os
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          perms = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    '
+          s = s.replace('<activity', '<activity android:showWhenLocked="true" android:turnScreenOn="true"', 1)
+          s = s.replace('<application', perms + '<application', 1)
+          recv = '<receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.intent.action.QUICKBOOT_POWERON"/><action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/></intent-filter></receiver>\n    '
+          s = s.replace('</application>', recv + '</application>', 1)
+          open(p, 'w', encoding='utf-8').write(s)
+          for f in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if not os.path.exists(f):
+                  continue
+              g = open(f, encoding='utf-8').read()
+              if f.endswith('.kts'):
+                  g = g.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
+                  g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              else:
+                  g = g.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
+                  g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              open(f, 'w', encoding='utf-8').write(g)
+          PY
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
