@@ -10,7 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dua_library.dart';
 import 'calendar_page.dart';
 import 'live_status.dart';
-import 'responsive_reference_image.dart';
+import 'visual_theme.dart';
 
 class MorePage extends StatelessWidget {
   const MorePage({super.key});
@@ -25,17 +25,12 @@ class MorePage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
         children: [
-          Stack(
-            children: [
-              const ResponsiveReferenceImage('assets/more_page_reference.png'),
-              const LiveStatusBar(),
-            ],
-          ),
+          const IslamicPageHeader(title:'أكثر',subtitle:'خدماتك وعباداتك اليومية',icon:Icons.apps_rounded,height:205),
           const SizedBox(height: 12),
-          GridView.extent(
+          GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            maxCrossAxisExtent: 220,
+            crossAxisCount: 2,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
             childAspectRatio: 0.82,

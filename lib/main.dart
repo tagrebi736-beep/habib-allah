@@ -8,7 +8,8 @@ import 'prayer.dart';
 import 'quran_page.dart';
 import 'more.dart';
 import 'live_status.dart';
-import 'responsive_reference_image.dart';
+import 'visual_theme.dart';
+import 'package:flutter/services.dart';
 
 const appVersion = '1.16.0';
 
@@ -17,6 +18,7 @@ final appLocale = ValueNotifier<Locale>(const Locale('ar'));
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: kIslamicDeep, statusBarIconBrightness: Brightness.light, systemNavigationBarColor: Colors.black, systemNavigationBarIconBrightness: Brightness.light));
   final p = await SharedPreferences.getInstance();
   themeMode.value = ThemeMode.values[p.getInt('theme') ?? 0];
   appLocale.value = Locale(p.getString('lang') ?? 'ar');
@@ -72,12 +74,16 @@ class App extends StatelessWidget {
         themeMode: mode,
         theme: ThemeData(
             fontFamily: font,
-            colorSchemeSeed: const Color(0xFF1B6B5A),
+            colorSchemeSeed: kIslamicGreen,
+            scaffoldBackgroundColor: const Color(0xFFF5F8F2),
+            navigationBarTheme: const NavigationBarThemeData(backgroundColor: Color(0xFFF1F5EF), indicatorColor: Color(0xFFD7F1E7)),
             useMaterial3: true),
         darkTheme: ThemeData(
             fontFamily: font,
-            colorSchemeSeed: const Color(0xFF1B6B5A),
+            colorSchemeSeed: kIslamicGreen,
+            scaffoldBackgroundColor: kIslamicDeep,
             brightness: Brightness.dark,
+            navigationBarTheme: const NavigationBarThemeData(backgroundColor: kIslamicDeep, indicatorColor: Color(0xFF087B53)),
             useMaterial3: true),
         home: const Shell(),
       ),
@@ -163,16 +169,7 @@ class HomePage extends StatelessWidget {
 
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        const ResponsiveReferenceImage('assets/home_page_reference.png'),
-        const LiveStatusBar(),
-      ],
-    );
-  }
+  @override Widget build(BuildContext context) => const IslamicPageHeader(title:'حبيب الله',subtitle:'رفيقك اليومي للعبادة',icon:Icons.mosque_rounded,height:205);
 }
 
 class ComingSoon extends StatelessWidget {

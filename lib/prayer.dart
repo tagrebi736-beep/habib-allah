@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'live_status.dart';
-import 'responsive_reference_image.dart';
+import 'visual_theme.dart';
 import 'calendar_page.dart';
 
 // ====================== المحافظات ======================
@@ -818,12 +818,7 @@ class _PrayerPageState extends State<PrayerPage> {
         final date =
             '${today.day}/${today.month}/${today.year}  هـ  ${hijri.day} ${hijriMonths[hijri.month - 1]}';
         return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 16), children: [
-          Stack(
-            children: [
-              const ResponsiveReferenceImage('assets/prayer_page_reference.png'),
-              const LiveStatusBar(),
-            ],
-          ),
+          const IslamicPageHeader(title:'مواقيت الصلاة',subtitle:'مواعيد الصلاة حسب موقعك',icon:Icons.access_time_rounded,height:205),
           const SizedBox(height: 12),
           Card(
             child: ListTile(

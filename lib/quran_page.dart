@@ -5,7 +5,7 @@ import 'package:flutter/services.dart' show rootBundle, Clipboard, ClipboardData
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'live_status.dart';
-import 'responsive_reference_image.dart';
+import 'visual_theme.dart';
 
 // خط المصحف (ينزل أثناء البناء، وإذا ما نزل يستخدم خط الجهاز)
 const kQuranFont = 'AmiriQuran';
@@ -239,12 +239,7 @@ class _QuranPageState extends State<QuranPage> {
         }
         final all = snap.data!;
         return Column(children: [
-          Stack(
-            children: [
-              const ResponsiveReferenceImage('assets/quran_page_reference.png'),
-              const LiveStatusBar(),
-            ],
-          ),
+          const IslamicPageHeader(title:'القرآن الكريم',subtitle:'تلاوة وقراءة وتدبر',icon:Icons.menu_book_rounded,height:175),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
@@ -515,24 +510,36 @@ class _SurahPageState extends State<SurahPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Stack(
-                  children: [
-                    const ResponsiveReferenceImage(
-                        'assets/quran_reader_reference.png'),
-                    const LiveStatusBar(),
-                    Positioned(
-                      right: 12,
-                      top: 16,
-                      child: SafeArea(
-                        child: IconButton(
-                          tooltip: 'رجوع',
-                          onPressed: () => Navigator.of(context).maybePop(),
-                          icon: const Icon(Icons.arrow_back,
-                              color: Colors.white),
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(24)),
+                  child: SizedBox(
+                    height: 260,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          'assets/quran_reader_reference.png',
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                        ),
+                      const LiveStatusBar(),
+                      Positioned(
+                        right: 12,
+                        top: 16,
+                        child: SafeArea(
+                          child: IconButton(
+                            tooltip: 'رجوع',
+                            onPressed: () => Navigator.of(context).maybePop(),
+                            icon: const Icon(Icons.arrow_back,
+                                color: Colors.white),
+                          ),
                         ),
                       ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
